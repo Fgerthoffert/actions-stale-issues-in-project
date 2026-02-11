@@ -1,23 +1,31 @@
-name: The name of your action here
-description: Provide a description here
-author: Your name or organization here
+name: Stale Issues in Project
+description: Identify issues and PRs that have been sitting in the same status column for too long
+author: Francois Gerthoffert
 
-# Add your action's branding here. This will appear on the GitHub Marketplace.
 branding:
-  icon: heart
-  color: red
+  icon: clock
+  color: orange
 
-# Define your inputs here.
 inputs:
-  milliseconds:
-    description: Your input description here
+  github_token:
+    description: GitHub token with read access to the project and its issues/PRs
     required: true
-    default: '1000'
+  github_org:
+    description: Organization (or user) that owns the project board
+    required: true
+  github_project_number:
+    description: Numeric ID of the GitHub Projects V2 board
+    required: true
+  project_query:
+    description: Optional filter passed to the project items query (e.g., status:Backlog)
+    required: false
+    default: ''
 
-# Define your outputs here.
 outputs:
-  time:
-    description: Your output description here
+  cards_json_path:
+    description: Absolute path to the generated cards snapshot JSON file
+  cards_json_artifact:
+    description: Name of the uploaded artifact that stores the cards snapshot
 
 runs:
   using: node24

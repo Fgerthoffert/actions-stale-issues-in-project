@@ -1,6 +1,12 @@
 import * as core from '@actions/core'
 import { wait } from './wait.js'
-
+import { getConnectedUser } from './utils/github/getConnectedUser.js'
+import { get } from 'http'
+import { getProjectByNumber } from './utils/github/getProjectByNumber.js'
+import { getProjectCards } from './utils/github/getProjectCards.js'
+import { getDaysInStatus } from './utils/getDaysInStatus.js'
+import { displayCardsSummary } from './utils/displayCardsSummary.js'
+import { saveCardsSnapshot } from './utils/saveCardsSnapshot.js'
 /**
  * The main function for the action.
  *
@@ -8,18 +14,38 @@ import { wait } from './wait.js'
  */
 export async function run(): Promise<void> {
   try {
-    const ms: string = core.getInput('milliseconds')
 
-    // Debug logs are only output if the `ACTIONS_STEP_DEBUG` secret is true
-    core.debug(`Waiting ${ms} milliseconds ...`)
+    const inputGithubToken = core.getInput('github_token')
+    const inputGithubProjectNumber = parseInt(core.getInput('github_project_number'), 10)
+    const inputGithubOrg = core.getInput('github_org')
+    const inputProjectQuery = core.getInput('project_query')
+    
+    // Simple API call to ensure the provided token is valid and display the associated username
+    await getConnectedUser({githubToken: inputGithubToken})
 
-    // Log the current timestamp, wait, then log the new timestamp
-    core.debug(new Date().toTimeString())
-    await wait(parseInt(ms, 10))
-    core.debug(new Date().toTimeString())
+    const githubProject = await getProjectByNumber({
+      githubToken: inputGithubToken,
+      projectNumber: inputGithubProjectNumber,
+      projectOrg: inputGithubOrg
+    })
 
-    // Set outputs for other workflow steps to use
-    core.setOutput('time', new Date().toTimeString())
+    const projectCards = await getProjectCards({
+      githubToken: inputGithubToken,
+      project: githubProject,
+      projectQuery: inputProjectQuery
+    })
+
+    core.info(`Total cards in project ${githubProject.url} matching query "${inputProjectQuery}": ${projectCards.length}`)
+
+    const cardsWithDaysInStatus = await getDaysInStatus(projectCards)
+
+    // Display a summary table of all cards with their current stale status and days in that status
+    await displayCardsSummary(cardsWithDaysInStatus)
+
+    const snapshot = await saveCardsSnapshot({ cards: cardsWithDaysInStatus })
+    core.setOutput('cards_json_path', snapshot.filePath)
+    core.setOutput('cards_json_artifact', snapshot.artifactName)
+
   } catch (error) {
     // Fail the workflow run if an error occurs
     if (error instanceof Error) core.setFailed(error.message)
